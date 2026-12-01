@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import Hls from "hls.js";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, LockKeyhole, Maximize, MessageCircle, Pause, Play, Send, Settings, Ticket, Users, Volume2 } from "lucide-react";
-import { consumeLiveTicket, findTicketByCode } from "../../lib/kinlive";
 import { useLocale } from "../../components/LocaleProvider";
 
 export default function LivePage() {
   const router = useRouter();
   const { t } = useLocale();
+  const { id } = useParams();
   const [playing, setPlaying] = useState(true);
   const [quality, setQuality] = useState("Auto");
   const [chatOpen, setChatOpen] = useState(true);
@@ -20,14 +21,71 @@ export default function LivePage() {
   const [accessCode, setAccessCode] = useState("");
   const [accessError, setAccessError] = useState("");
   const [unlocked, setUnlocked] = useState(false);
+  const [playbackUrl, setPlaybackUrl] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const eventId = String(id || "gala-des-stars-kinshasa");
+
+  function getDeviceId() {
+    const existing = window.localStorage.getItem("kinlive_viewer_device") || "";
+    if (existing) return existing;
+    const generated = crypto.randomUUID();
+    window.localStorage.setItem("kinlive_viewer_device", generated);
+    return generated;
+  }
 
   useEffect(() => {
-    const code = window.sessionStorage.getItem("kinlive_live_access") || "";
-    if (!code) return;
-    void findTicketByCode(code).then((ticket) => {
-      setUnlocked(ticket !== null && ticket.eventId === "gala-des-stars-kinshasa");
-    });
-  }, []);
+    const deviceId = getDeviceId();
+    void fetch(`/api/live-access?eventId=${encodeURIComponent(eventId)}&deviceId=${encodeURIComponent(deviceId)}`)
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = await response.json() as { valid: boolean; playbackUrl?: string };
+        if (result.valid) {
+          setPlaybackUrl(result.playbackUrl || "");
+          setUnlocked(true);
+        }
+      });
+  }, [eventId]);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    const interval = window.setInterval(() => {
+      const deviceId = getDeviceId();
+      void fetch(`/api/live-access?eventId=${encodeURIComponent(eventId)}&deviceId=${encodeURIComponent(deviceId)}`)
+        .then(async (response) => {
+          if (!response.ok) {
+            setUnlocked(false);
+            setAccessError(t("Votre session de visionnage a expiré."));
+            return;
+          }
+          const result = await response.json() as { valid: boolean; playbackUrl?: string };
+          if (!result.valid) setUnlocked(false);
+          else if (result.playbackUrl) setPlaybackUrl(result.playbackUrl);
+        });
+    }, 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [unlocked, eventId, t]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !playbackUrl) return;
+
+    let hls: Hls | null = null;
+    if (Hls.isSupported()) {
+      hls = new Hls({ enableWorker: true, lowLatencyMode: true });
+      hls.loadSource(playbackUrl);
+      hls.attachMedia(video);
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = playbackUrl;
+    }
+
+    return () => hls?.destroy();
+  }, [playbackUrl]);
+
+  useEffect(() => {
+    if (playing) void videoRef.current?.play().catch(() => undefined);
+    else videoRef.current?.pause();
+  }, [playing]);
 
   const title = "Gala des stars — Kinshasa";
 
@@ -41,9 +99,14 @@ export default function LivePage() {
   async function validateTicket(event: React.FormEvent) {
     event.preventDefault();
     const normalizedCode = accessCode.trim().toUpperCase().replace(/\s+/g, "-");
-    const result = await consumeLiveTicket(normalizedCode, "gala-des-stars-kinshasa");
-    if (result.ticket) {
-      window.sessionStorage.setItem("kinlive_live_access", normalizedCode);
+    const response = await fetch("/api/live-access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: normalizedCode, eventId, deviceId: getDeviceId() }),
+    });
+    const result = await response.json().catch(() => ({ valid: false, reason: "Accès refusé." })) as { valid: boolean; reason?: string; playbackUrl?: string };
+    if (response.ok && result.valid) {
+      setPlaybackUrl(result.playbackUrl || "");
       setUnlocked(true);
       setAccessError("");
     } else {
@@ -99,6 +162,7 @@ export default function LivePage() {
                 </div>
               </div>
             </div>
+            <video ref={videoRef} className="absolute inset-0 h-full w-full bg-black object-contain" autoPlay muted playsInline controls={false} />
           </div>
           <div className="flex items-center justify-between px-4 py-5 lg:px-6">
             <div><p className="text-xs font-bold text-[#ff7a00]">KINSHASA · RÉP. DÉMOCRATIQUE DU CONGO</p><h2 className="mt-1 text-xl font-black sm:text-2xl">{title}</h2></div>
