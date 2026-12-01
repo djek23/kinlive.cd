@@ -15,6 +15,14 @@ export default function VerificateurPage() {
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState<boolean | null>(null);
+  const [verifiedCount, setVerifiedCount] = useState(0);
+
+  async function refreshVerifiedCount() {
+    const response = await fetch("/api/tickets/verify-verifier");
+    if (!response.ok) return;
+    const body = await response.json() as { count?: number };
+    setVerifiedCount(body.count || 0);
+  }
 
   useEffect(() => {
     void fetch("/api/verifiers/auth").then(async (response) => {
@@ -24,6 +32,7 @@ export default function VerificateurPage() {
         setAuthenticated(true);
         setName(body.name || "Vérificateur");
         setEventId(body.eventId || "");
+        void refreshVerifiedCount();
       }
     });
   }, []);
@@ -44,6 +53,7 @@ export default function VerificateurPage() {
     setAuthenticated(true);
     setName(body.name || "Vérificateur");
     setEventId(body.eventId || "");
+    await refreshVerifiedCount();
   }
 
   async function verifyTicket(event: React.FormEvent<HTMLFormElement>) {
@@ -55,12 +65,15 @@ export default function VerificateurPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code }),
     });
-    const body = await response.json().catch(() => ({ valid: false, reason: "Vérification impossible." })) as { valid: boolean; reason?: string; customerName?: string; ticketType?: string; remaining?: number };
+    const body = await response.json().catch(() => ({ valid: false, reason: "Vérification impossible." })) as { valid: boolean; reason?: string; customerName?: string; ticketType?: string; remaining?: number; scannedCount?: number };
     setSuccess(body.valid);
+    if (typeof body.scannedCount === "number") setVerifiedCount(body.scannedCount);
     setMessage(body.valid
       ? `Billet accepté — ${body.customerName || "Détenteur"} · ${body.ticketType || "Billet"}${typeof body.remaining === "number" ? ` · ${body.remaining} entrée(s) restante(s)` : ""}`
       : body.reason || "Billet refusé.");
-    if (body.valid) setCode("");
+    if (body.valid) {
+      setCode("");
+    }
   }
 
   async function logout() {
@@ -98,7 +111,12 @@ export default function VerificateurPage() {
       </header>
       <section className="mx-auto max-w-[720px] px-5 py-8">
         <div className="rounded-2xl border border-white/10 bg-[#191919] p-5 sm:p-7">
-          <div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-full bg-[#ff7a00]/10 text-[#ff7a00]"><Ticket size={23}/></div><div><p className="text-xs text-white/40">Événement autorisé</p><p className="mt-1 text-sm font-black">{eventId}</p></div></div>
+          <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+            <div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-full bg-[#ff7a00]/10 text-[#ff7a00]"><Ticket size={23}/></div><div><p className="text-xs text-white/40">Événement autorisé</p><p className="mt-1 text-sm font-black">{eventId}</p></div></div>
+            <button type="button" onClick={refreshVerifiedCount} className="flex h-[58px] items-center justify-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4" aria-label="Actualiser le nombre de billets vérifiés">
+              <span className="text-3xl font-black text-emerald-400">{verifiedCount}</span><span className="text-left text-xs font-bold text-white/55">Billets<br/>vérifiés</span>
+            </button>
+          </div>
           <form onSubmit={verifyTicket} className="mt-6">
             <label className="block text-sm font-bold">Code du billet
               <div className="mt-2 flex gap-2">
@@ -109,6 +127,7 @@ export default function VerificateurPage() {
           </form>
           {success !== null && <div className={`mt-5 flex items-start gap-3 rounded-xl border p-4 ${success ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-red-500/30 bg-red-500/10 text-red-300"}`}>{success ? <CheckCircle2 className="mt-0.5 shrink-0"/> : <XCircle className="mt-0.5 shrink-0"/>}<p className="text-sm font-bold">{message}</p></div>}
           <p className="mt-5 text-xs leading-5 text-white/35">Ce compte vérificateur ne peut accepter que les billets associés à cet événement. Le compte expire automatiquement à la fin de l’événement.</p>
+          <p className="mt-3 text-center text-sm text-white/50">Billets vérifiés: {verifiedCount}</p>
         </div>
       </section>
     </main>

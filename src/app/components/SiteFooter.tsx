@@ -13,7 +13,7 @@ export default function SiteFooter() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr]">
           <div>
             <Link href="/" className="inline-flex" aria-label="Kinlive accueil">
-              <Image src="/kinlive-yellow.png" alt="Kinlive.cd" width={150} height={150} className="h-20 w-auto" />
+              <Image src="/kinlive-yellow.png" alt="Kinlive.cd" width={180} height={180} className="h-[104px] w-auto" />
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-6 text-white/50">
               {t("Kinlive est une plateforme congolaise de diffusion et de billetterie pour les événements culturels, sportifs et professionnels.")}

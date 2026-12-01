@@ -44,10 +44,39 @@ export async function POST(request: NextRequest) {
     ? { ...sale, quantityRemaining: nowRemaining, redeemedAt: sale.redeemedAt || new Date().toISOString(), usedAt: new Date().toISOString() }
     : sale));
   addAudit("TICKET_SCAN_VALID", `Billet accepté: ${code}`, request.headers.get("x-forwarded-for") ?? "unknown", verifier.id);
+
+  const scannedCount = sales
+    .filter((sale) => sale.status === "paid" && sale.eventId === verifier.eventId)
+    .reduce((total, sale) => {
+      const quantity = Math.max(1, sale.quantity ?? 1);
+      const remaining = sale.quantityRemaining ?? quantity;
+      return total + Math.max(0, quantity - remaining);
+    }, 0);
+
   return NextResponse.json({
     valid: true,
     remaining: nowRemaining,
+    scannedCount,
     customerName: ticket.customerName,
     ticketType: ticket.ticketType,
   });
+}
+
+export async function GET(request: NextRequest) {
+  const sessionId = request.cookies.get(COOKIE_NAME)?.value;
+  const session = readJson<VerifierSession[]>("verifier_sessions.json", []).find((item) => item.id === sessionId && new Date(item.expiresAt).getTime() > Date.now());
+  if (!session) return NextResponse.json({ count: 0, reason: "Session expirée." }, { status: 401 });
+
+  const verifier = readJson<VerifierAccount[]>("verifiers.json", []).find((item) => item.id === session.verifierId && item.status === "active" && new Date(item.expiresAt).getTime() > Date.now());
+  if (!verifier) return NextResponse.json({ count: 0, reason: "Vérificateur révoqué." }, { status: 403 });
+
+  const sales = readJson<Sale[]>("sales.json", []);
+  const count = sales
+    .filter((sale) => sale.status === "paid" && sale.eventId === verifier.eventId)
+    .reduce((total, sale) => {
+      const quantity = Math.max(1, sale.quantity ?? 1);
+      const remaining = sale.quantityRemaining ?? quantity;
+      return total + Math.max(0, quantity - remaining);
+    }, 0);
+  return NextResponse.json({ count });
 }
