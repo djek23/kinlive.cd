@@ -6,7 +6,7 @@ export default function Loading() {
       <div className="flex flex-col items-center">
         <div className="relative">
           <Image
-            src="/kinlive-logo.svg"
+            src="/kinlive.png"
             alt="Kinlive.cd"
             width={180}
             height={180}

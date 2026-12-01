@@ -15,7 +15,7 @@ export default function SiteHeader() {
     <header className="relative z-50 border-b border-white/10 bg-[#111111]/95 backdrop-blur-xl">
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center px-5 lg:px-8">
         <Link href="/" className="flex h-12 items-center" aria-label="Kinlive accueil">
-          <Image src="/kinlive-logo.svg" alt="Kinlive.cd" width={180} height={180} className="h-[58px] w-auto object-contain" priority />
+          <Image src="/kinlive.png" alt="Kinlive.cd" width={180} height={180} className="h-[58px] w-auto object-contain" priority />
         </Link>
 
         <nav className="ml-10 hidden items-center gap-7 text-[14px] font-semibold text-white/80 md:flex">

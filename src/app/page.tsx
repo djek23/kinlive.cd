@@ -25,14 +25,6 @@ const events = [
   { id: "la-grace-en-concert", title: "La Grâce en Concert", place: "Cimetière de la Victoire", date: "12 DÉC", time: "16:00", price: "Gratuit", category: "Culte", image: "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=900&q=85" },
 ];
 
-function Logo() {
-  return (
-    <a href="#" className="flex h-10 items-center" aria-label="Kinlive accueil">
-      <Image src="/kinlive-logo.svg" alt="Kinlive.cd" width={160} height={40} className="h-10 w-auto" priority />
-    </a>
-  );
-}
-
 export default function Home() {
   const { t } = useLocale();
   const [category, setCategory] = useState("Tous");
