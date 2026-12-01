@@ -31,9 +31,22 @@ export default function OrganisateurPage() {
     { name: "VIP", price: 45, quantity: 30 },
     { name: "Streaming", price: 10, quantity: 500 },
   ]);
+  const [verifiers, setVerifiers] = useState<Array<{ id: string; name: string; email: string; eventId: string; expiresAt: string; active: boolean }>>([]);
+  const [verifierEventId, setVerifierEventId] = useState("");
+  const [verifierName, setVerifierName] = useState("");
+  const [verifierEmail, setVerifierEmail] = useState("");
+  const [verifierPassword, setVerifierPassword] = useState("");
+  const [verifierLink, setVerifierLink] = useState("");
+  const [verifierError, setVerifierError] = useState("");
 
   useEffect(() => {
-    if (!getProducerSession()) router.replace("/connexion");
+    if (!getProducerSession()) {
+      router.replace("/connexion");
+      return;
+    }
+    void fetch("/api/verifiers").then((response) => response.ok ? response.json() : []).then((items) => {
+      if (Array.isArray(items)) setVerifiers(items);
+    }).catch(() => setVerifiers([]));
   }, [router]);
 
   function createEvent(event: React.FormEvent<HTMLFormElement>) {
@@ -153,6 +166,36 @@ export default function OrganisateurPage() {
     if (cancelTicketSale(id)) setSales(getTicketSales());
   }
 
+  async function createVerifier(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setVerifierError("");
+    if (!verifierEventId) {
+      setVerifierError("Sélectionnez l’événement concerné.");
+      return;
+    }
+    const response = await fetch("/api/verifiers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventId: verifierEventId, name: verifierName, email: verifierEmail, password: verifierPassword }),
+    });
+    const body = await response.json().catch(() => ({ error: "Création impossible." })) as { error?: string; link?: string; verifier?: { id: string; name: string; email: string; eventId: string; expiresAt: string; active: boolean } };
+    if (!response.ok) {
+      setVerifierError(body.error || "Création impossible.");
+      return;
+    }
+    setVerifierLink(body.link || "");
+    setVerifierName("");
+    setVerifierEmail("");
+    setVerifierPassword("");
+    if (body.verifier) setVerifiers((current) => [body.verifier!, ...current]);
+  }
+
+  async function revokeVerifier(id: string) {
+    if (!confirm("Révoquer définitivement ce vérificateur ?")) return;
+    const response = await fetch(`/api/verifiers?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (response.ok) setVerifiers((current) => current.map((item) => item.id === id ? { ...item, active: false } : item));
+  }
+
   const activeLive = events.find((item) => item.id === liveEventId && item.liveStatus === "live");
 
   if (!producer) return <main className="min-h-screen bg-[#111111]" />;
@@ -170,7 +213,7 @@ export default function OrganisateurPage() {
         <div className="mb-8 flex items-end justify-between"><div><p className="mb-1 text-xs font-black uppercase tracking-[0.15em] text-[#ff7a00]">Tableau de bord</p><h1 className="text-3xl font-black">Bonjour, {producer.name}</h1></div><button onClick={() => setShowForm(true)} className="flex h-11 items-center gap-2 rounded-lg bg-[#ff7a00] px-4 text-sm font-black text-black"><CalendarPlus size={18}/> Nouvel événement</button></div>
 
         <div className="mb-6 flex gap-2 overflow-x-auto border-b border-white/10 pb-3">
-          {["Vue d'ensemble", "Mes événements", "Ventes", "Catégories", "Retraits"].map((tab) => (
+          {["Vue d'ensemble", "Mes événements", "Ventes", "Catégories", "Vérificateurs", "Retraits"].map((tab) => (
             <button key={tab} onClick={() => setActiveTab(tab)} className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-bold transition ${activeTab === tab ? "bg-[#ff7a00] text-black" : "text-white/55 hover:bg-white/5 hover:text-white"}`}>{tab}</button>
           ))}
         </div>
@@ -199,6 +242,32 @@ export default function OrganisateurPage() {
 
         {activeTab === "Catégories" && (
           <section className="rounded-xl border border-white/10 bg-[#191919]"><div className="flex items-center justify-between border-b border-white/10 p-5"><h2 className="font-black">Mes catégories</h2><div className="flex items-center gap-2"><input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="h-10 w-full max-w-[220px] rounded-lg border border-white/10 bg-black/40 px-3 outline-none focus:border-[#ff7a00]" placeholder="Nouvelle catégorie..."/><button onClick={addCategory} className="flex h-10 items-center justify-center rounded-lg bg-[#ff7a00] px-3 text-sm font-black text-black">Ajouter</button></div></div>{categories.length === 0 ? <div className="px-5 py-16 text-center"><div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-[#ff7a00]/10 text-[#ff7a00]"><Ticket/></div><h3 className="font-bold">Aucune catégorie</h3><p className="mt-2 text-sm text-white/45">Ajoutez vos premières catégories pour commencer.</p></div> : <div className="divide-y divide-white/10">{categories.map((item) => <div key={item} className="flex items-center justify-between gap-4 py-3 px-5"><div className="flex items-center gap-3"><span className="block h-2.5 w-2.5 rounded-full" style={{backgroundColor:item}}/><p className="font-bold">{item}</p></div><button onClick={() => removeCategory(item)} className="text-sm font-bold text-red-400">Supprimer</button></div>)}</div>}</section>
+        )}
+
+        {activeTab === "Vérificateurs" && (
+          <section className="rounded-xl border border-white/10 bg-[#191919]">
+            <div className="border-b border-white/10 p-5"><h2 className="font-black">Créer un compte vérificateur</h2><p className="mt-1 text-sm text-white/45">Le lien expire automatiquement après la fin de l’événement.</p></div>
+            <form onSubmit={createVerifier} className="grid gap-4 p-5 lg:grid-cols-2">
+              <label className="text-sm font-bold">Événement
+                <select value={verifierEventId} onChange={(event) => setVerifierEventId(event.target.value)} required className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-[#111111] px-3">
+                  <option value="">Sélectionner un événement</option>{events.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-bold">Nom du vérificateur
+                <input value={verifierName} onChange={(event) => setVerifierName(event.target.value)} required className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-black/40 px-3 outline-none focus:border-[#ff7a00]" placeholder="Agent entrée 1" />
+              </label>
+              <label className="text-sm font-bold">Adresse email
+                <input type="email" value={verifierEmail} onChange={(event) => setVerifierEmail(event.target.value)} required className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-black/40 px-3 outline-none focus:border-[#ff7a00]" placeholder="verificateur@example.com" />
+              </label>
+              <label className="text-sm font-bold">Mot de passe temporaire
+                <input type="password" value={verifierPassword} onChange={(event) => setVerifierPassword(event.target.value)} required minLength={8} className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-black/40 px-3 outline-none focus:border-[#ff7a00]" placeholder="Minimum 8 caractères" />
+              </label>
+              {verifierError && <p className="lg:col-span-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{verifierError}</p>}
+              <button className="h-11 rounded-lg bg-[#ff7a00] text-sm font-black text-black lg:col-span-2">Créer le lien vérificateur</button>
+            </form>
+            {verifierLink && <div className="mx-5 mb-5 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4"><div className="min-w-0 flex-1"><p className="text-xs font-black uppercase text-emerald-400">Lien temporaire créé</p><p className="mt-1 truncate text-sm text-white/70">{verifierLink}</p></div><button onClick={() => navigator.clipboard.writeText(verifierLink)} className="h-10 rounded-lg border border-white/15 px-3 text-xs font-bold">Copier</button></div>}
+            <div className="border-t border-white/10"><div className="p-5"><h3 className="font-black">Vérificateurs actifs</h3></div>{verifiers.length === 0 ? <p className="px-5 pb-10 text-sm text-white/45">Aucun vérificateur créé.</p> : <div className="divide-y divide-white/10">{verifiers.map((verifier) => <div key={verifier.id} className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_180px_auto] sm:items-center"><div><p className="font-bold">{verifier.name}</p><p className="mt-1 text-xs text-white/45">{verifier.email}</p></div><div><p className={`text-xs font-black ${verifier.active ? "text-emerald-400" : "text-red-400"}`}>{verifier.active ? "ACTIF" : "RÉVOQUÉ / EXPIRÉ"}</p><p className="mt-1 text-xs text-white/35">Expire le {new Date(verifier.expiresAt).toLocaleString("fr-FR")}</p></div>{verifier.active && <button onClick={() => revokeVerifier(verifier.id)} className="text-sm font-bold text-red-400">Révoquer</button>}</div>)}</div>}</div>
+          </section>
         )}
 
         {activeTab === "Retraits" && (
