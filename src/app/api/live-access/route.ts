@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import { NextRequest, NextResponse } from "next/server";
 import { readJson, writeJson } from "../../lib/data.server";
 import { addAudit } from "../../lib/store.server";
+import { requireProductionSecret } from "../../lib/security.server";
 
 const COOKIE_NAME = "kinlive_live_session";
 const SESSION_MS = 10 * 60 * 1000;
@@ -35,7 +36,7 @@ type ViewingSession = {
 };
 
 function secret() {
-  return process.env.KINLIVE_LIVE_ACCESS_SECRET || "development-only-live-access-secret-2026";
+  return requireProductionSecret("KINLIVE_LIVE_ACCESS_SECRET") || "development-only-live-access-secret-2026";
 }
 
 function normalizeCode(value: string) {

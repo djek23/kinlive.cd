@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSession, verifyPassword } from "../../../lib/security.server";
+import { createPendingTwoFactor, createSession, verifyPassword } from "../../../lib/security.server";
 import { addAudit, addLoginAttempt, getAccountByEmail, getAccounts, getLoginAttempts, saveAccounts, getAuthSessions, saveAuthSessions } from "../../../lib/store.server";
 import { randomUUID } from "node:crypto";
 
@@ -46,7 +46,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Vérification de l’adresse email requise.", requiresEmailVerification: true }, { status: 403 });
   }
   if (account.twoFactorEnabled) {
-    return NextResponse.json({ requiresTwoFactor: true, accountId: account.id });
+    const pendingToken = await createPendingTwoFactor(account.id);
+    return NextResponse.json({ requiresTwoFactor: true, pendingToken });
   }
 
   const accounts = getAccounts();

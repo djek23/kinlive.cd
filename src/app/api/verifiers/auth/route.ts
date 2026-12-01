@@ -34,6 +34,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Ce lien vérificateur a expiré." }, { status: 410 });
   }
   if (!(await bcrypt.compare(password, verifier.passwordHash))) {
+    const attempts = readJson<Array<{ tokenHash: string; at: number }>>("verifier_login_attempts.json", []);
+    const recent = attempts.filter((attempt) => attempt.tokenHash === tokenHash && attempt.at > Date.now() - 15 * 60 * 1000);
+    writeJson("verifier_login_attempts.json", [...attempts, { tokenHash, at: Date.now() }].slice(-10000));
+    if (recent.length >= 4) {
+      writeJson("verifiers.json", verifiers.map((item) => item.id === verifier.id ? { ...item, status: "revoked" } : item));
+      addAudit("VERIFIER_AUTO_REVOKED", `Vérificateur révoqué après échecs ${verifier.email}`, request.headers.get("x-forwarded-for") ?? "unknown", verifier.id);
+      return NextResponse.json({ error: "Compte vérificateur bloqué après plusieurs échecs." }, { status: 429 });
+    }
     addAudit("VERIFIER_LOGIN_FAILED", `Échec connexion vérificateur ${verifier.email}`, request.headers.get("x-forwarded-for") ?? "unknown", verifier.id);
     return NextResponse.json({ error: "Mot de passe incorrect." }, { status: 401 });
   }

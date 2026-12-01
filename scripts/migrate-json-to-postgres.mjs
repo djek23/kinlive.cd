@@ -34,6 +34,9 @@ async function main() {
     }
   }
 
+  const superAdminPassword = process.env.KINLIVE_SUPERADMIN_PASSWORD;
+  if (!superAdminPassword) throw new Error("KINLIVE_SUPERADMIN_PASSWORD is required.");
+
   await prisma.account.upsert({
     where: { email: "admin@kinlive.cd" },
     update: {},
@@ -42,7 +45,7 @@ async function main() {
       name: "Super Administrateur",
       email: "admin@kinlive.cd",
       phone: "",
-      passwordHash: await bcrypt.hash("AdminKinlive2026!", 12),
+      passwordHash: await bcrypt.hash(superAdminPassword, 12),
       role: AccountRole.SUPERADMIN,
       status: AccountStatus.ACTIVE,
       mustChangePassword: true,

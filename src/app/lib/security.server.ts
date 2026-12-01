@@ -26,7 +26,10 @@ export type SecureAccount = {
 
 export function getSessionSecret() {
   const secret = process.env.KINLIVE_SESSION_SECRET;
-  if (!secret) return new TextEncoder().encode("development-only-change-this-session-secret-2026");
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") throw new Error("KINLIVE_SESSION_SECRET is required in production.");
+    return new TextEncoder().encode("development-only-change-this-session-secret-2026");
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -60,8 +63,26 @@ export async function verifySession(token: string) {
   }
 }
 
+export async function createPendingTwoFactor(accountId: string) {
+  return new SignJWT({ sub: accountId, purpose: "2fa-pending" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(getSessionSecret());
+}
+
+export async function verifyPendingTwoFactor(token: string) {
+  try {
+    const { payload } = await jwtVerify(token, getSessionSecret());
+    if (payload.purpose !== "2fa-pending") return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
 export function encryptBuffer(buffer: Buffer) {
-  const key = scryptSync(process.env.KINLIVE_DOCUMENT_KEY || "development-only-document-key-2026", "kinlive-document-salt", 32);
+  const key = scryptSync(requireProductionSecret("KINLIVE_DOCUMENT_KEY") || "development-only-document-key-2026", "kinlive-document-salt", 32);
   const iv = randomBytes(16);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const encrypted = Buffer.concat([cipher.update(buffer), cipher.final()]);
@@ -70,7 +91,7 @@ export function encryptBuffer(buffer: Buffer) {
 }
 
 export function decryptBuffer(buffer: Buffer) {
-  const key = scryptSync(process.env.KINLIVE_DOCUMENT_KEY || "development-only-document-key-2026", "kinlive-document-salt", 32);
+  const key = scryptSync(requireProductionSecret("KINLIVE_DOCUMENT_KEY") || "development-only-document-key-2026", "kinlive-document-salt", 32);
   const iv = buffer.subarray(0, 16);
   const tag = buffer.subarray(16, 32);
   const encrypted = buffer.subarray(32);
@@ -81,4 +102,10 @@ export function decryptBuffer(buffer: Buffer) {
 
 export function isStrongPassword(password: string) {
   return password.length >= 12 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password);
+}
+
+export function requireProductionSecret(name: "KINLIVE_DOCUMENT_KEY" | "KINLIVE_STREAM_KEY" | "KINLIVE_LIVE_ACCESS_SECRET") {
+  const value = process.env[name];
+  if (!value && process.env.NODE_ENV === "production") throw new Error(`${name} is required in production.`);
+  return value;
 }

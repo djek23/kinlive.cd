@@ -1,6 +1,6 @@
 import { randomUUID, createCipheriv, createDecipheriv, scryptSync, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { verifySession } from "../../lib/security.server";
+import { requireProductionSecret, verifySession } from "../../lib/security.server";
 import { addAudit } from "../../lib/store.server";
 import { readJson } from "../../lib/data.server";
 import { createCloudflareLiveInput, getLiveStreams, saveLiveStreams, type LiveStreamRecord } from "../../lib/stream.server";
@@ -8,7 +8,7 @@ import { createCloudflareLiveInput, getLiveStreams, saveLiveStreams, type LiveSt
 type EventRecord = { id: string; title: string; producerId: string };
 
 function secretKey() {
-  return scryptSync(process.env.KINLIVE_STREAM_KEY || "development-only-stream-key-2026", "kinlive-stream-salt", 32);
+  return scryptSync(requireProductionSecret("KINLIVE_STREAM_KEY") || "development-only-stream-key-2026", "kinlive-stream-salt", 32);
 }
 
 export function encryptStreamKey(value: string) {
