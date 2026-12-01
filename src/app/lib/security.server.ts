@@ -38,8 +38,8 @@ export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }
 
-export async function createSession(account: SecureAccount) {
-  return new SignJWT({ sub: account.id, role: account.role, email: account.email })
+export async function createSession(account: SecureAccount, sessionId = crypto.randomUUID()) {
+  return new SignJWT({ sub: account.id, sid: sessionId, role: account.role, email: account.email })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("8h")
@@ -49,6 +49,11 @@ export async function createSession(account: SecureAccount) {
 export async function verifySession(token: string) {
   try {
     const { payload } = await jwtVerify(token, getSessionSecret());
+    const sessionId = String(payload.sid ?? "");
+    if (!sessionId) return null;
+    const { getAuthSessions } = await import("./store.server");
+    const session = getAuthSessions().find((item) => item.id === sessionId && !item.revokedAt && new Date(item.expiresAt).getTime() > Date.now());
+    if (!session || session.accountId !== String(payload.sub)) return null;
     return payload;
   } catch {
     return null;

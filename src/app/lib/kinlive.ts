@@ -117,7 +117,6 @@ export function saveProducer(producer: Producer) {
   const producerToSave = { ...producer, status: producer.status ?? "pending", submittedAt: producer.submittedAt ?? new Date().toISOString() };
   producers.push(producerToSave);
   window.localStorage.setItem("kinlive_producers", JSON.stringify(producers));
-  window.localStorage.setItem("kinlive_session", JSON.stringify(producerToSave));
 }
 
 export function updateProducerStatus(id: string, status: AccountStatus, reviewNote = "") {
@@ -126,10 +125,6 @@ export function updateProducerStatus(id: string, status: AccountStatus, reviewNo
     : producer
   );
   window.localStorage.setItem("kinlive_producers", JSON.stringify(producers));
-  const session = getProducerSession();
-  if (session?.id === id) {
-    window.localStorage.setItem("kinlive_session", JSON.stringify(producers.find((producer) => producer.id === id)));
-  }
 }
 
 export function deleteProducer(id: string) {
@@ -146,12 +141,6 @@ export function getSuperAdmins(): SuperAdmin[] {
 
 export function saveSuperAdmin(admin: SuperAdmin) {
   window.localStorage.setItem("kinlive_superadmins", JSON.stringify([admin]));
-}
-
-export function getSuperAdminSession(): SuperAdmin | null {
-  if (typeof window === "undefined") return null;
-  const value = window.localStorage.getItem("kinlive_superadmin_session");
-  return value ? JSON.parse(value) : null;
 }
 
 export function getPaymentProviders(): PaymentProvider[] {

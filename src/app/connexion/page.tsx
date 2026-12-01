@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Building2, Download, Eye, EyeOff, FileCheck2, ShieldCheck, UserRound } from "lucide-react";
-import { getProducers, saveProducer } from "../lib/kinlive";
 import { useLocale } from "../components/LocaleProvider";
 
 const countries = [
@@ -61,7 +60,7 @@ export default function ConnexionPage() {
     return "";
   }
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const form = new FormData(event.currentTarget);
@@ -93,32 +92,34 @@ export default function ConnexionPage() {
         return;
       }
 
-      const producers = getProducers();
-      if (producers.some((producer) => producer.email === email)) {
-        setError(t("Cette adresse email est déjà utilisée."));
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, phone, password, ownerName, city, country, rccm, identityNumber, contractAccepted: true }),
+      });
+      const body = await response.json().catch(() => ({ error: "Création impossible." })) as { error?: string };
+      if (!response.ok) {
+        setError(t(body.error || "Création impossible."));
         return;
       }
-      saveProducer({
-        id: crypto.randomUUID(), name, email, phone, password, role: "producer",
-        ownerName, city, country, rccm, identityNumber,
-        identityFileName: identityFile.name,
-        rccmFileName: rccmFile.name,
-        authorizationFileName: authorizationFile.name,
-        contractAccepted: true,
-        contractAcceptedAt: new Date().toISOString(),
-        status: "pending",
-        submittedAt: new Date().toISOString(),
-      });
-      router.push("/organisateur");
+      setMode("login");
+      setError(t("Votre dossier a été créé. Il sera disponible après approbation et vérification de l’adresse email."));
       return;
     }
 
-    const producer = getProducers().find((item) => item.email === email && item.password === password);
-    if (!producer) { setError(t("Email ou mot de passe incorrect.")); return; }
-    if (producer.status === "suspended") { setError(t("Votre compte est suspendu. Contactez l'administration Kinlive.")); return; }
-    if (producer.status === "pending") { setError(t("Votre dossier est en attente de validation par l'administrateur.")); return; }
-    window.localStorage.setItem("kinlive_session", JSON.stringify(producer));
-    router.push("/organisateur");
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({ error: "Email ou mot de passe incorrect." })) as { error?: string };
+      setError(t(body.error || "Email ou mot de passe incorrect."));
+      return;
+    }
+    const body = await response.json() as { account?: { role?: string } };
+    if (body.account?.role === "producer") router.push("/organisateur");
+    else router.push("/");
   }
 
   useEffect(() => {
@@ -184,13 +185,13 @@ export default function ConnexionPage() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="text-sm font-bold">{t("Téléphone")} *<input name="phone" required className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 outline-none focus:border-[#ff7a00]" placeholder="+243 900 000 000" /></label>
                 <label className="text-sm font-bold">{t("Adresse email")} *<input name="email" type="email" required className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 outline-none focus:border-[#ff7a00]" placeholder="contact@entreprise.cd" /></label>
-                <label className="text-sm font-bold">{t("Mot de passe")} *<div className="relative"><input name="password" type={showPassword ? "text" : "password"} required minLength={6} className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 pr-12 outline-none focus:border-[#ff7a00]" placeholder={t("Minimum 6 caractères")}/><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 text-white/45" aria-label={t("Afficher le mot de passe")}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></label>
+                <label className="text-sm font-bold">{t("Mot de passe")} *<div className="relative"><input name="password" type={showPassword ? "text" : "password"} required minLength={12} className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 pr-12 outline-none focus:border-[#ff7a00]" placeholder={t("Minimum 12 caractères")}/><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 text-white/45" aria-label={t("Afficher le mot de passe")}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></label>
               </div>
             </>
           ) : (
             <>
               <label className="block text-sm font-bold">{t("Adresse email")}<input name="email" type="email" required className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 outline-none focus:border-[#ff7a00]" placeholder="contact@votreentreprise.cd" /></label>
-              <label className="block text-sm font-bold">{t("Mot de passe")}<div className="relative"><input name="password" type={showPassword ? "text" : "password"} required minLength={6} className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 pr-12 outline-none focus:border-[#ff7a00]" placeholder={t("Minimum 6 caractères")}/><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 text-white/45" aria-label={t("Afficher le mot de passe")}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></label>
+              <label className="block text-sm font-bold">{t("Mot de passe")}<div className="relative"><input name="password" type={showPassword ? "text" : "password"} required minLength={12} className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 pr-12 outline-none focus:border-[#ff7a00]" placeholder={t("Minimum 12 caractères")}/><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 text-white/45" aria-label={t("Afficher le mot de passe")}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></label>
             </>
           )}
           {error && <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"><ShieldCheck className="mr-2 inline" size={16}/>{error}</p>}

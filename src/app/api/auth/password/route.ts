@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { isStrongPassword, verifySession } from "../../../lib/security.server";
-import { addAudit, getAccountById, getAccounts, saveAccounts } from "../../../lib/store.server";
+import { addAudit, getAccountById, getAccounts, saveAccounts, revokeAccountSessions } from "../../../lib/store.server";
 
 export async function POST(request: NextRequest) {
   const token = request.cookies.get("kinlive_session")?.value;
@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
   saveAccounts(getAccounts().map((item) => item.id === account.id
     ? { ...item, passwordHash: newHash, mustChangePassword: false }
     : item));
+  revokeAccountSessions(account.id);
   addAudit("PASSWORD_CHANGED", `Mot de passe modifié pour ${account.email}`, request.headers.get("x-forwarded-for") ?? "unknown", account.id);
   return NextResponse.json({ success: true });
 }

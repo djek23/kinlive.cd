@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateSecret, generateURI, verify } from "otplib";
 import QRCode from "qrcode";
 import { createSession } from "../../../lib/security.server";
-import { addAudit, getAccountById, getAccounts, saveAccounts } from "../../../lib/store.server";
+import { addAudit, getAccountById, getAccounts, saveAccounts, getAuthSessions, saveAuthSessions } from "../../../lib/store.server";
+import { randomUUID } from "node:crypto";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -31,9 +32,20 @@ export async function POST(request: NextRequest) {
     if (!account.twoFactorSecret) return NextResponse.json({ error: "2FA non configurée." }, { status: 400 });
     const result = await verify({ secret: account.twoFactorSecret, token: String(body.code ?? "") });
     if (!result.valid) return NextResponse.json({ error: "Code 2FA invalide." }, { status: 401 });
-    const token = await createSession(account);
+    const sessionId = randomUUID();
+    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    saveAuthSessions([...getAuthSessions(), {
+      id: sessionId,
+      accountId: account.id,
+      role: account.role,
+      ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown",
+      deviceId: String(body.deviceId ?? "unknown").slice(0, 128),
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    }]);
+    const token = await createSession(account, sessionId);
     const response = NextResponse.json({ success: true });
-    response.cookies.set("kinlive_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 8 * 60 * 60 });
+    response.cookies.set("kinlive_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 2 * 60 * 60 });
     addAudit("LOGIN_SUCCESS_2FA", `Connexion 2FA réussie ${account.email}`, request.headers.get("x-forwarded-for") ?? "unknown", accountId);
     return response;
   }

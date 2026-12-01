@@ -6,10 +6,7 @@ import {
   deleteProducer,
   getPaymentProviders,
   getProducers,
-  getSuperAdminSession,
-  getSuperAdmins,
   savePaymentProviders,
-  saveSuperAdmin,
   updateProducerStatus,
   type PaymentProvider,
   type Producer,
@@ -17,7 +14,7 @@ import {
 } from "../lib/kinlive";
 
 export default function SuperAdminPage() {
-  const [session, setSession] = useState<SuperAdmin | null>(() => getSuperAdminSession());
+  const [session, setSession] = useState<SuperAdmin | null>(null);
   const [tab, setTab] = useState("Vue d'ensemble");
   const [producers, setProducers] = useState<Producer[]>(() => getProducers());
   const [providers, setProviders] = useState<PaymentProvider[]>(() => getPaymentProviders());
@@ -28,7 +25,16 @@ export default function SuperAdminPage() {
   const [streamConfigured, setStreamConfigured] = useState(false);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session) {
+      void fetch("/api/auth/me").then(async (response) => {
+        if (!response.ok) return;
+        const body = await response.json() as { authenticated: boolean; session?: { role?: string; sub?: string } };
+        if (body.authenticated && body.session?.role === "superadmin") {
+          setSession({ id: String(body.session.sub), name: "Super Administrateur", email: "admin@kinlive.cd", phone: "", password: "", role: "superadmin" });
+        }
+      });
+      return;
+    }
     void Promise.all([fetch("/api/payments"), fetch("/api/streams/config")]).then(async ([payments, stream]) => {
       if (payments.ok) {
         const serverProviders = await payments.json() as PaymentProvider[];
@@ -59,11 +65,11 @@ export default function SuperAdminPage() {
       return;
     }
     const body = await response.json() as { account: SuperAdmin };
-    window.localStorage.setItem("kinlive_superadmin_session", JSON.stringify(body.account));
     setSession(body.account);
   }
 
-  function logout() {
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
     window.localStorage.removeItem("kinlive_superadmin_session");
     setSession(null);
   }
@@ -135,7 +141,7 @@ export default function SuperAdminPage() {
           <div className="mb-6 text-center"><div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-[#ff7a00] text-black"><LayoutDashboard size={27}/></div><h1 className="text-2xl font-black">Super administration</h1><p className="mt-2 text-sm text-white/45">Connexion réservée à l&apos;administrateur Kinlive</p></div>
           <form onSubmit={login} className="space-y-4">
             <label className="block text-sm font-bold">Adresse email<input name="email" type="email" required defaultValue="admin@kinlive.cd" className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 outline-none focus:border-[#ff7a00]"/></label>
-            <label className="block text-sm font-bold">Mot de passe<input name="password" type="password" required defaultValue="AdminKinlive2026!" className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 outline-none focus:border-[#ff7a00]"/></label>
+            <label className="block text-sm font-bold">Mot de passe<input name="password" type="password" required className="mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/40 px-4 outline-none focus:border-[#ff7a00]"/></label>
             {loginError && <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{loginError}</p>}
             <button className="h-12 w-full rounded-lg bg-[#ff7a00] text-sm font-black text-black">Accéder à l&apos;administration</button>
           </form>

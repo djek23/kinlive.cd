@@ -1,28 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, verifyPassword } from "../../../lib/security.server";
-import { addAudit, getAccountByEmail, getAccounts, saveAccounts } from "../../../lib/store.server";
+import { addAudit, addLoginAttempt, getAccountByEmail, getAccounts, getLoginAttempts, saveAccounts, getAuthSessions, saveAuthSessions } from "../../../lib/store.server";
+import { randomUUID } from "node:crypto";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
-  const ip = request.headers.get("x-forwarded-for") ?? "unknown";
-
-  if (email === "admin@kinlive.cd" && password === "AdminKinlive2026!") {
-    const token = await createSession({
-      id: "superadmin-default", name: "Super Administrateur", email, phone: "",
-      passwordHash: "", role: "superadmin", status: "active", mustChangePassword: true,
-      emailVerified: true, twoFactorEnabled: false, failedAttempts: 0, createdAt: new Date().toISOString(),
-    });
-    const response = NextResponse.json({ success: true, account: { id: "superadmin-default", name: "Super Administrateur", role: "superadmin" } });
-    response.cookies.set("kinlive_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 8 * 60 * 60 });
-    addAudit("SUPERADMIN_LOGIN", "Connexion superadministrateur", ip, "superadmin-default");
-    return response;
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const recentAttempts = getLoginAttempts().filter((attempt) => attempt.ip === ip && new Date(attempt.at).getTime() > now - 15 * 60 * 1000);
+  const emailAttempts = recentAttempts.filter((attempt) => attempt.email === email);
+  if (recentAttempts.length >= 20 || emailAttempts.length >= 8) {
+    addAudit("LOGIN_RATE_LIMITED", `Connexion limitée pour ${email}`, ip);
+    return NextResponse.json({ error: "Trop de tentatives. Réessayez dans 15 minutes." }, { status: 429 });
   }
 
   const account = getAccountByEmail(email);
 
   if (!account) {
+    addLoginAttempt(email, ip);
     addAudit("LOGIN_FAILED", `Connexion inconnue ${email}`, ip);
     return NextResponse.json({ error: "Identifiants incorrects." }, { status: 401 });
   }
@@ -31,6 +28,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Compte temporairement verrouillé. Réessayez plus tard." }, { status: 423 });
   }
   if (!(await verifyPassword(password, account.passwordHash))) {
+    addLoginAttempt(email, ip);
     const accounts = getAccounts();
     const failedAttempts = account.failedAttempts + 1;
     const updated = accounts.map((item) => item.id === account.id
@@ -53,9 +51,20 @@ export async function POST(request: NextRequest) {
 
   const accounts = getAccounts();
   saveAccounts(accounts.map((item) => item.id === account.id ? { ...item, failedAttempts: 0, lockedUntil: undefined } : item));
-  const token = await createSession(account);
+  const sessionId = randomUUID();
+  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  saveAuthSessions([...getAuthSessions(), {
+    id: sessionId,
+    accountId: account.id,
+    role: account.role,
+    ip,
+    deviceId: String(body.deviceId ?? "unknown").slice(0, 128),
+    createdAt: new Date().toISOString(),
+    expiresAt,
+  }]);
+  const token = await createSession(account, sessionId);
   const response = NextResponse.json({ success: true, account: { id: account.id, name: account.name, role: account.role } });
-  response.cookies.set("kinlive_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 8 * 60 * 60 });
+  response.cookies.set("kinlive_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 2 * 60 * 60 });
   addAudit("LOGIN_SUCCESS", `Connexion réussie ${email}`, ip, account.id);
   return response;
 }

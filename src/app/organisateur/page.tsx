@@ -40,10 +40,21 @@ export default function OrganisateurPage() {
   const [verifierError, setVerifierError] = useState("");
 
   useEffect(() => {
-    if (!getProducerSession()) {
-      router.replace("/connexion");
-      return;
-    }
+    void fetch("/api/auth/me").then(async (response) => {
+      if (!response.ok) {
+        window.localStorage.removeItem("kinlive_session");
+        router.replace("/connexion");
+        return;
+      }
+      const body = await response.json() as { authenticated: boolean; session?: { sub?: string; role?: string } };
+      if (!body.authenticated || body.session?.role !== "producer") {
+        window.localStorage.removeItem("kinlive_session");
+        router.replace("/connexion");
+      }
+    });
+  }, [router]);
+
+  useEffect(() => {
     void fetch("/api/verifiers").then((response) => response.ok ? response.json() : []).then((items) => {
       if (Array.isArray(items)) setVerifiers(items);
     }).catch(() => setVerifiers([]));
@@ -99,7 +110,8 @@ export default function OrganisateurPage() {
     setCategories(updated);
   }
 
-  function logout() {
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
     window.localStorage.removeItem("kinlive_session");
     router.push("/");
   }
