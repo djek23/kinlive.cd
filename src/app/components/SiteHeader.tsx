@@ -15,7 +15,7 @@ export default function SiteHeader() {
     <header className="relative z-50 border-b border-white/10 bg-[#111111]/95 backdrop-blur-xl">
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center px-5 lg:px-8">
         <Link href="/" className="flex h-12 items-center" aria-label="Kinlive accueil">
-          <Image src="/kinlive.png" alt="Kinlive.cd" width={180} height={180} className="h-[58px] w-auto object-contain" priority />
+          <Image src="/kinlive-yellow.png" alt="Kinlive.cd" width={180} height={180} className="h-[58px] w-auto object-contain" priority />
         </Link>
 
         <nav className="ml-10 hidden items-center gap-7 text-[14px] font-semibold text-white/80 md:flex">
@@ -88,12 +88,7 @@ export default function SiteHeader() {
           </div>
           <label className="mt-5 flex items-center gap-3 border-t border-white/10 pt-4 text-sm font-bold">
             <span className="flex items-center gap-2"><Globe2 size={16} />{t("Choisir la langue")}</span>
-            <select
-              value={locale}
-              disabled={!menuOpen}
-              onChange={(event) => setLocale(event.currentTarget.value as Locale)}
-              className="ml-auto h-10 rounded-lg border border-white/10 bg-[#191919] px-3 text-sm"
-            >
+            <select value={locale} disabled={!menuOpen} onChange={(event) => setLocale(event.currentTarget.value as Locale)} className="ml-auto h-10 rounded-lg border border-white/10 bg-[#191919] px-3 text-sm">
               {languages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
             </select>
           </label>

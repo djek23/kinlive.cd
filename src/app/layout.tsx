@@ -20,9 +20,9 @@ export const metadata: Metadata = {
   title: "Kinlive.cd — Streaming & événements à Kinshasa",
   description: "Regardez des événements en direct et achetez vos billets sur Kinlive.cd.",
   icons: {
-    icon: "/kinlive.png",
-    shortcut: "/kinlive.png",
-    apple: "/kinlive.png",
+    icon: "/kinlive-yellow.png",
+    shortcut: "/kinlive-yellow.png",
+    apple: "/kinlive-yellow.png",
   },
 };
 
