@@ -8,9 +8,9 @@ export default function Loading() {
           <Image
             src="/kinlive-logo.svg"
             alt="Kinlive.cd"
-            width={160}
-            height={40}
-            className="h-[72px] w-auto animate-pulse sm:h-[96px]"
+            width={180}
+            height={180}
+            className="h-[180px] w-auto animate-pulse sm:h-[220px]"
             priority
           />
           <div className="absolute -bottom-7 left-1/2 h-1 w-28 -translate-x-1/2 overflow-hidden rounded-full bg-white/10">

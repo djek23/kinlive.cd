@@ -1,28 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 430" role="img" aria-label="Kinlive.cd">
-  <rect width="1320" height="430" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 760" role="img" aria-label="Kinlive.cd">
+  <rect width="760" height="760" fill="none"/>
 
-  <!-- Motif de la tour télécom, inspiré du monument symbole de Kinshasa -->
-  <g fill="#FFC400">
-    <path d="M20 390V190h70v112l92-112h86l-96 112 112 88h-92l-102-82v82H20z"/>
-    <path d="M268 390V205h70v185h-70zm35-208a39 39 0 1 1 0-78 39 39 0 0 1 0 78z"/>
-    <path d="M368 390V205h68v24c18-20 42-31 74-31 58 0 96 39 96 103v89h-70v-82c0-34-18-53-49-53-34 0-50 21-50 58v77h-69z"/>
-
-    <g transform="translate(626 0)">
-      <rect x="43" y="124" width="38" height="272" rx="3"/>
-      <path d="M43 124h38l-5-30H48z"/>
-      <rect x="48" y="82" width="28" height="42" rx="4"/>
-      <rect x="51" y="58" width="22" height="25" rx="3"/>
-      <path d="M62 58V8" fill="none" stroke="#FFC400" stroke-width="8" stroke-linecap="round"/>
-      <circle cx="62" cy="6" r="10"/>
-      <rect x="21" y="174" width="83" height="13" rx="3"/>
-      <rect x="11" y="190" width="103" height="13" rx="3"/>
-      <rect x="0" y="207" width="125" height="13" rx="3"/>
-    </g>
-
-    <path d="M760 390V205h68v185h-68zm34-208a39 39 0 1 1 0-78 39 39 0 0 1 0 78z"/>
-    <path d="M851 205h70l48 116 49-116h68l-91 185h-51z"/>
-    <path d="M1080 298c0-61 45-101 103-101 60 0 99 40 99 101v15h-132c5 23 23 36 49 36 19 0 35-7 48-19l37 40c-22 22-53 33-90 33-65 0-114-39-114-105zm70-18h62c-5-20-14-31-31-31-16 0-27 11-31 31z"/>
+  <g fill="none" stroke="#FFC400" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M380 56V310"/>
+    <path d="M380 56H392V306H368V56Z" fill="#FFC400" stroke="#111111"/>
+    <path d="M335 318V218h28v106M425 318V218h-28v106"/>
+    <path d="M316 326h128v12H316zM300 356h160v14H300zM282 392h196v14H282z" fill="#FFC400"/>
+    <path d="M334 438c22-42 70-42 92 0v78H334z" fill="#FFC400"/>
+    <path d="M320 516c36-38 84-38 120 0v74H320z" fill="#FFC400"/>
+    <path d="M300 590c46-36 114-36 160 0v90H300z" fill="#FFC400"/>
+    <path d="M380 326v354M350 326v354M410 326v354"/>
   </g>
 
-  <text x="1010" y="402" fill="#FFC400" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="800">.cd</text>
+  <text x="380" y="646" fill="#FFC400" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="118" font-weight="700" letter-spacing="18">KINLIVE</text>
+  <text x="510" y="702" fill="#A5A5A5" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="700">.cd</text>
 </svg>
