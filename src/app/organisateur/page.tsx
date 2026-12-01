@@ -22,6 +22,8 @@ export default function OrganisateurPage() {
   const [activeTab, setActiveTab] = useState("Vue d'ensemble");
   const [imagePreview, setImagePreview] = useState("");
   const [liveEventId, setLiveEventId] = useState("");
+  const [liveDetails, setLiveDetails] = useState<{ rtmpsUrl?: string; streamKey?: string; playbackUrl?: string; id?: string } | null>(null);
+  const [liveError, setLiveError] = useState("");
   const [categories, setCategories] = useState<string[]>(() => getCategories());
   const [newCategory, setNewCategory] = useState("");
   const [ticketCategories, setTicketCategories] = useState([
@@ -98,24 +100,52 @@ export default function OrganisateurPage() {
     reader.readAsDataURL(file);
   }
 
-  function startLive(event: KinliveEvent) {
+  async function startLive(event: KinliveEvent) {
+    setLiveError("");
     if (event.eventDate) {
       const today = new Intl.DateTimeFormat("en-CA").format(new Date());
       if (today !== event.eventDate) {
-        alert(`Le live pourra être lancé le ${event.date} à ${event.time}.`);
+        setLiveError(`Le live pourra être lancé le ${event.date} à ${event.time}.`);
         return;
       }
     }
-    const updatedEvents = getEvents().map((item) => item.id === event.id ? { ...item, liveStatus: "live" as const } : item);
-    saveEvents(updatedEvents);
-    setEvents(updatedEvents.filter((item) => item.producerId === producer?.id));
-    setLiveEventId(event.id);
+    try {
+      const createResponse = await fetch("/api/lives", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventId: event.id }),
+      });
+      const created = await createResponse.json().catch(() => ({})) as { streamKey?: string; rtmpsUrl?: string; playbackUrl?: string; id?: string; error?: string };
+      if (!createResponse.ok) {
+        setLiveError(created.error || "Création du live Cloudflare impossible.");
+        return;
+      }
+      await fetch("/api/lives", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: created.id, status: "live" }),
+      });
+      const updatedEvents = getEvents().map((item) => item.id === event.id ? { ...item, liveStatus: "live" as const } : item);
+      saveEvents(updatedEvents);
+      setEvents(updatedEvents.filter((item) => item.producerId === producer?.id));
+      setLiveEventId(event.id);
+      setLiveDetails(created);
+    } catch {
+      setLiveError("Connexion à Cloudflare Stream impossible.");
+    }
   }
 
-  function stopLive(event: KinliveEvent) {
+  async function stopLive(event: KinliveEvent) {
+    const response = await fetch("/api/lives");
+    if (response.ok) {
+      const streams = await response.json() as Array<{ id: string; eventId: string }>;
+      const stream = streams.find((item) => item.eventId === event.id);
+      if (stream) await fetch("/api/lives", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: stream.id, status: "ended" }) });
+    }
     const updatedEvents = getEvents().map((item) => item.id === event.id ? { ...item, liveStatus: "ended" as const } : item);
     saveEvents(updatedEvents);
     setEvents(updatedEvents.filter((item) => item.producerId === producer?.id));
+    setLiveDetails(null);
   }
 
   function cancelSale(id: string) {
@@ -175,10 +205,11 @@ export default function OrganisateurPage() {
           <section className="rounded-xl border border-white/10 bg-[#191919]"><div className="border-b border-white/10 p-5"><h2 className="font-black">Retrait des revenus</h2></div><div className="grid gap-6 p-5 lg:grid-cols-2"><div className="rounded-xl bg-black/30 p-5"><p className="text-sm text-white/45">Solde disponible</p><p className="mt-2 text-3xl font-black">0 $</p><button className="mt-5 h-11 w-full rounded-lg bg-[#ff7a00] text-sm font-black text-black">Demander un retrait</button></div><div className="space-y-3"><p className="text-sm font-bold">Moyens de paiement</p><div className="flex items-center gap-3 rounded-lg border border-white/10 p-4"><CreditCard className="text-[#ff7a00]"/><div><p className="text-sm font-bold">Mobile Money</p><p className="text-xs text-white/40">Orange · Airtel · M-Pesa</p></div></div><div className="flex items-center gap-3 rounded-lg border border-white/10 p-4"><Landmark className="text-[#ff7a00]"/><div><p className="text-sm font-bold">Compte bancaire</p><p className="text-xs text-white/40">Ajoutez vos informations</p></div></div></div></div></section>
         )}
 
+        {liveError && <section className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">{liveError}</section>}
         {activeLive && (
           <section className="mb-6 rounded-xl border border-red-500/20 bg-red-500/5 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="flex items-center gap-2 text-xs font-black uppercase text-red-400"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500"/> Diffusion active</p><h2 className="mt-1 text-lg font-black">{activeLive.title}</h2></div><a href={`/live/gala-des-stars-kinshasa`} target="_blank" className="flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-bold"><ExternalLink size={16}/> Voir le live</a></div>
-            <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_1fr_auto]"><div className="rounded-lg border border-white/10 bg-black/20 p-3"><p className="text-xs text-white/40">Serveur RTMP</p><p className="mt-1 truncate text-sm font-bold">rtmp://live.kinlive.cd/stream</p></div><div className="rounded-lg border border-white/10 bg-black/20 p-3"><p className="text-xs text-white/40">Clé privée OBS</p><p className="mt-1 truncate text-sm font-bold">kinlive_{activeLive.id.slice(0, 8)}</p></div><button onClick={() => navigator.clipboard.writeText(`kinlive_${activeLive.id.slice(0, 8)}`)} className="flex h-[58px] items-center justify-center gap-2 rounded-lg bg-[#ff7a00] px-4 text-sm font-black text-black"><Copy size={16}/> Copier la clé</button></div>
+            <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="flex items-center gap-2 text-xs font-black uppercase text-red-400"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500"/> Diffusion active</p><h2 className="mt-1 text-lg font-black">{activeLive.title}</h2></div>{liveDetails?.playbackUrl ? <a href={liveDetails.playbackUrl} target="_blank" className="flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-bold"><ExternalLink size={16}/> Voir le live</a> : null}</div>
+            <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_1fr_auto]"><div className="rounded-lg border border-white/10 bg-black/20 p-3"><p className="text-xs text-white/40">Serveur RTMPS Cloudflare</p><p className="mt-1 truncate text-sm font-bold">{liveDetails?.rtmpsUrl || "Configuration requise"}</p></div><div className="rounded-lg border border-white/10 bg-black/20 p-3"><p className="text-xs text-white/40">Clé privée OBS</p><p className="mt-1 truncate text-sm font-bold">{liveDetails?.streamKey || "Non disponible"}</p></div><button onClick={() => liveDetails?.streamKey && navigator.clipboard.writeText(liveDetails.streamKey)} className="flex h-[58px] items-center justify-center gap-2 rounded-lg bg-[#ff7a00] px-4 text-sm font-black text-black"><Copy size={16}/> Copier la clé</button></div>
           </section>
         )}
       </div>

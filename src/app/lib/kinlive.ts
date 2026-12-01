@@ -75,6 +75,8 @@ export type PaymentProvider = {
   publicKey: string;
   secretKey: string;
   webhookUrl: string;
+  checkoutUrl?: string;
+  currency?: "USD" | "CDF";
 };
 
 export type SuperAdmin = {

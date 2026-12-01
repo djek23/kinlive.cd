@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Ban, Building2, CheckCircle2, CreditCard, LayoutDashboard, LogOut, Trash2, Users } from "lucide-react";
 import {
   deleteProducer,
@@ -23,30 +23,44 @@ export default function SuperAdminPage() {
   const [providers, setProviders] = useState<PaymentProvider[]>(() => getPaymentProviders());
   const [error, setError] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [streamAccountId, setStreamAccountId] = useState("");
+  const [streamApiToken, setStreamApiToken] = useState("");
+  const [streamConfigured, setStreamConfigured] = useState(false);
 
-  function login(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!session) return;
+    void Promise.all([fetch("/api/payments"), fetch("/api/streams/config")]).then(async ([payments, stream]) => {
+      if (payments.ok) {
+        const serverProviders = await payments.json() as PaymentProvider[];
+        if (Array.isArray(serverProviders) && serverProviders.length) setProviders(serverProviders);
+      }
+      if (stream.ok) {
+        const config = await stream.json() as { accountId: string; configured: boolean };
+        setStreamAccountId(config.accountId);
+        setStreamConfigured(config.configured);
+      }
+    });
+  }, [session]);
+
+  async function login(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoginError("");
-    if (getSuperAdmins().length === 0) {
-      saveSuperAdmin({
-        id: "superadmin-default",
-        name: "Super Administrateur",
-        email: "admin@kinlive.cd",
-        phone: "+243 000 000 000",
-        password: "AdminKinlive2026!",
-        role: "superadmin",
-      });
-    }
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim().toLowerCase();
     const password = String(form.get("password"));
-    const admin = getSuperAdmins().find((item) => item.email === email && item.password === password);
-    if (!admin) {
-      setLoginError("Identifiants superadministrateur incorrects.");
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({ error: "Identifiants superadministrateur incorrects." })) as { error?: string };
+      setLoginError(body.error || "Identifiants superadministrateur incorrects.");
       return;
     }
-    window.localStorage.setItem("kinlive_superadmin_session", JSON.stringify(admin));
-    setSession(admin);
+    const body = await response.json() as { account: SuperAdmin };
+    window.localStorage.setItem("kinlive_superadmin_session", JSON.stringify(body.account));
+    setSession(body.account);
   }
 
   function logout() {
@@ -81,10 +95,37 @@ export default function SuperAdminPage() {
     setProviders((current) => current.map((provider, providerIndex) => providerIndex === index ? { ...provider, [field]: value } : provider));
   }
 
-  function saveProviders() {
+  async function saveProviders() {
+    const response = await fetch("/api/payments", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providers }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({ error: "Échec de l'enregistrement." })) as { error?: string };
+      setError(body.error || "Échec de l'enregistrement.");
+      return;
+    }
     savePaymentProviders(providers);
     setError("");
     window.alert("Configuration des paiements enregistrée.");
+  }
+
+  async function saveStreamConfig() {
+    const response = await fetch("/api/streams/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId: streamAccountId, apiToken: streamApiToken }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({ error: "Échec de la configuration." })) as { error?: string };
+      setError(body.error || "Échec de la configuration.");
+      return;
+    }
+    setStreamApiToken("");
+    setStreamConfigured(true);
+    setError("");
+    window.alert("Configuration Cloudflare Stream enregistrée.");
   }
 
   if (!session) {
@@ -111,7 +152,7 @@ export default function SuperAdminPage() {
     <main className="min-h-screen bg-[#111111] text-white">
       <header className="border-b border-white/10 bg-[#161616]"><div className="mx-auto flex h-[72px] max-w-[1280px] items-center px-5"><div><p className="text-xs font-black uppercase tracking-[0.15em] text-[#ff7a00]">Kinlive Admin</p><p className="text-sm font-bold">{session.name}</p></div><button onClick={logout} className="ml-auto flex h-10 items-center gap-2 rounded-lg border border-white/10 px-3 text-sm"><LogOut size={16}/> Déconnexion</button></div></header>
       <div className="mx-auto max-w-[1280px] px-5 py-8">
-        <div className="mb-6 flex gap-2 overflow-x-auto border-b border-white/10 pb-3">{["Vue d'ensemble", "Organisateurs", "Paiements"].map((item) => <button key={item} onClick={() => setTab(item)} className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-bold ${tab === item ? "bg-[#ff7a00] text-black" : "text-white/55 hover:bg-white/5"}`}>{item}</button>)}</div>
+        <div className="mb-6 flex gap-2 overflow-x-auto border-b border-white/10 pb-3">{["Vue d'ensemble", "Organisateurs", "Paiements", "Lives"].map((item) => <button key={item} onClick={() => setTab(item)} className={`shrink-0 rounded-lg px-4 py-2.5 text-sm font-bold ${tab === item ? "bg-[#ff7a00] text-black" : "text-white/55 hover:bg-white/5"}`}>{item}</button>)}</div>
 
         {tab === "Vue d'ensemble" && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -125,6 +166,20 @@ export default function SuperAdminPage() {
 
         {tab === "Paiements" && (
           <section className="rounded-xl border border-white/10 bg-[#191919]"><div className="flex items-center justify-between border-b border-white/10 p-5"><div><p className="text-xs text-white/40">Passerelles</p><h2 className="mt-1 font-black">Configuration des paiements</h2></div><button onClick={saveProviders} className="h-10 rounded-lg bg-[#ff7a00] px-4 text-sm font-black text-black">Enregistrer</button></div><div className="divide-y divide-white/10">{providers.map((provider, index) => <div key={provider.id} className="grid gap-4 p-5 lg:grid-cols-[220px_1fr_1fr_1fr_100px]"><div className="flex items-center gap-3"><CreditCard className="text-[#ff7a00]"/><div><p className="font-bold">{provider.name}</p><p className="text-xs text-white/40">{provider.id}</p></div></div><label className="text-xs font-bold">Clé publique<input value={provider.publicKey} onChange={(event) => updateProvider(index, "publicKey", event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-black/40 px-3 text-sm outline-none focus:border-[#ff7a00]" placeholder="Public / app key"/></label><label className="text-xs font-bold">Clé secrète<input type="password" value={provider.secretKey} onChange={(event) => updateProvider(index, "secretKey", event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-black/40 px-3 text-sm outline-none focus:border-[#ff7a00]" placeholder="Secret key"/></label><label className="text-xs font-bold">Webhook<input value={provider.webhookUrl} onChange={(event) => updateProvider(index, "webhookUrl", event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-black/40 px-3 text-sm outline-none focus:border-[#ff7a00]" placeholder="https://..."/></label><label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={provider.enabled} onChange={(event) => updateProvider(index, "enabled", event.target.checked)} className="h-4 w-4 accent-[#ff7a00]"/>Activer</label></div>)}</div>{error && <p className="p-5 text-red-300">{error}</p>}</section>
+        )}
+
+        {tab === "Lives" && (
+          <section className="rounded-xl border border-white/10 bg-[#191919]">
+            <div className="flex items-center justify-between border-b border-white/10 p-5">
+              <div><p className="text-xs text-white/40">Infrastructure vidéo</p><h2 className="mt-1 font-black">Cloudflare Stream</h2></div>
+              <span className={`rounded-full px-3 py-1.5 text-xs font-black ${streamConfigured ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-400"}`}>{streamConfigured ? "CONFIGURÉ" : "NON CONFIGURÉ"}</span>
+            </div>
+            <div className="grid gap-4 p-5 lg:grid-cols-2">
+              <label className="text-sm font-bold">Cloudflare Account ID<input value={streamAccountId} onChange={(event) => setStreamAccountId(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-black/40 px-3 outline-none focus:border-[#ff7a00]" placeholder="Account ID"/></label>
+              <label className="text-sm font-bold">API Token Stream<input type="password" value={streamApiToken} onChange={(event) => setStreamApiToken(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-black/40 px-3 outline-none focus:border-[#ff7a00]" placeholder={streamConfigured ? "Saisir pour remplacer" : "API Token"}/></label>
+              <div className="lg:col-span-2"><button onClick={saveStreamConfig} className="h-11 rounded-lg bg-[#ff7a00] px-5 text-sm font-black text-black">Enregistrer Cloudflare Stream</button></div>
+            </div>
+          </section>
         )}
       </div>
     </main>

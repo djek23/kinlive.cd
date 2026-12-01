@@ -129,13 +129,15 @@ model Category {
 }
 
 model PaymentProvider {
-  id         String  @id
-  name       String
-  enabled    Boolean @default(false)
-  publicKey  String?
-  secretKey  String?
-  webhookUrl String?
-  updatedAt  DateTime @updatedAt
+  id          String   @id
+  name        String
+  enabled     Boolean  @default(false)
+  publicKey   String?
+  secretKey   String?
+  webhookUrl  String?
+  checkoutUrl String?
+  currency    String   @default("USD")
+  updatedAt   DateTime @updatedAt
 }
 
 model AuditEntry {
@@ -146,4 +148,22 @@ model AuditEntry {
   accountId String?
   account   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
+}
+
+model LiveStream {
+  id                 String     @id @default(cuid())
+  eventId            String
+  producerId         String
+  providerInputId    String     @unique
+  streamKeyEncrypted String
+  rtmpsUrl           String
+  playbackId         String
+  playbackUrl        String?
+  status             LiveStatus @default(OFFLINE)
+  recordingEnabled   Boolean    @default(true)
+  requireSignedUrls  Boolean    @default(true)
+  startedAt          DateTime?
+  endedAt            DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 }

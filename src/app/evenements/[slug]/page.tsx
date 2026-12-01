@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CalendarDays, Clock3, MapPin, Minus, Plus, Play, Share2, Ticket, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -93,6 +93,7 @@ function EventDetailsContent({ params }: { params: Promise<{ slug: string }> }) 
 	const [quantity, setQuantity] = useState(1);
 	const [checkoutOpen, setCheckoutOpen] = useState(false);
 	const [issuedTicket, setIssuedTicket] = useState<TicketSale | null>(null);
+	const [paymentProviders, setPaymentProviders] = useState<Array<{ id: string; name: string; enabled: boolean }>>([]);
 
 	const createdEvent = getEvents().find((item) => item.id === slug);
 	const publicEvent = publicEvents.find((item) => item.id === slug);
@@ -117,26 +118,65 @@ function EventDetailsContent({ params }: { params: Promise<{ slug: string }> }) 
 		{ name: "Streaming", price: "10 $", detail: "Diffusion Full HD" },
 	];
 
+	useEffect(() => {
+		void fetch("/api/payments").then((response) => response.ok ? response.json() : []).then((providers) => {
+			setPaymentProviders(Array.isArray(providers) ? providers.filter((provider) => provider.enabled) : []);
+		}).catch(() => setPaymentProviders([]));
+	}, []);
+
 	async function purchaseTicket(submitEvent: React.FormEvent<HTMLFormElement>) {
 		submitEvent.preventDefault();
 		const form = new FormData(submitEvent.currentTarget);
 		const selected = tickets.find((ticket) => ticket.name === selectedTicket) || tickets[0];
 		const code = generateTicketCode();
 		const codeHash = await hashTicketCode(code);
+		const providerId = String(form.get("payment"));
+		if (!providerId) {
+			window.alert("Aucune passerelle de paiement activée. Contactez Kinlive.");
+			return;
+		}
+		const amount = Number(selected.price.replace(/[^0-9.]/g, "")) * quantity;
+		const response = await fetch("/api/payments/checkout", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				providerId,
+				amount,
+				quantity,
+				currency: "USD",
+				eventId: event.id,
+				eventTitle: event.title,
+				ticketType: selected.name,
+				customerName: String(form.get("name")),
+				phone: String(form.get("phone")),
+				email: String(form.get("email")),
+				producerId: "gala-organizer",
+				codeHash,
+			}),
+		});
+		const checkout = await response.json().catch(() => ({ error: "Échec du paiement." })) as { saleId?: string; reference?: string; checkoutUrl?: string; error?: string };
+		if (!response.ok) {
+			window.alert(checkout.error || "Échec du paiement.");
+			return;
+		}
+		if (checkout.checkoutUrl) {
+			window.location.assign(checkout.checkoutUrl);
+			return;
+		}
 		const sale: TicketSale = {
-			id: crypto.randomUUID(),
-			code,
+			id: checkout.saleId || crypto.randomUUID(),
+			code: checkout.reference || code,
 			codeHash,
-			eventId: "id" in event ? event.id : "gala-des-stars-kinshasa",
+			eventId: event.id,
 			eventTitle: event.title,
 			ticketType: selected.name,
 			customerName: String(form.get("name")),
 			phone: String(form.get("phone")),
 			email: String(form.get("email")),
-			amount: Number(selected.price.replace(/[^0-9.]/g, "")) * quantity,
+			amount,
 			currency: "USD",
-			paymentMethod: String(form.get("payment")) as TicketSale["paymentMethod"],
-			status: "paid",
+			paymentMethod: paymentProviders.find((provider) => provider.id === providerId)?.name as TicketSale["paymentMethod"],
+			status: "pending",
 			quantity,
 			quantityRemaining: quantity,
 			createdAt: new Date().toISOString(),
@@ -363,10 +403,11 @@ function EventDetailsContent({ params }: { params: Promise<{ slug: string }> }) 
 									name="payment"
 									className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-[#111111] px-3"
 								>
-									<option>Orange Money</option>
-									<option>Airtel Money</option>
-									<option>M-Pesa</option>
-									<option>Visa/Mastercard</option>
+									{paymentProviders.map((gateway) => (
+										<option key={gateway.id} value={gateway.id}>
+											{gateway.name}
+										</option>
+									))}
 								</select>
 							</label>
 						</div>

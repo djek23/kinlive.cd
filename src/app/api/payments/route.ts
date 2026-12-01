@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySession } from "../../lib/security.server";
 import { readJson, writeJson } from "../../lib/data.server";
 
-type Provider = { id: "orange" | "airtel" | "mpesa" | "card"; name: string; enabled: boolean; publicKey: string; secretKey: string; webhookUrl: string };
+type Provider = { id: "orange" | "airtel" | "mpesa" | "card"; name: string; enabled: boolean; publicKey: string; secretKey: string; webhookUrl: string; checkoutUrl?: string; currency?: "USD" | "CDF" };
 
 const defaults: Provider[] = [
-  { id: "orange", name: "Orange Money", enabled: false, publicKey: "", secretKey: "", webhookUrl: "" },
-  { id: "airtel", name: "Airtel Money", enabled: false, publicKey: "", secretKey: "", webhookUrl: "" },
-  { id: "mpesa", name: "M-Pesa", enabled: false, publicKey: "", secretKey: "", webhookUrl: "" },
-  { id: "card", name: "Carte bancaire", enabled: false, publicKey: "", secretKey: "", webhookUrl: "" },
+  { id: "orange", name: "Orange Money", enabled: false, publicKey: "", secretKey: "", webhookUrl: "", checkoutUrl: "", currency: "USD" },
+  { id: "airtel", name: "Airtel Money", enabled: false, publicKey: "", secretKey: "", webhookUrl: "", checkoutUrl: "", currency: "USD" },
+  { id: "mpesa", name: "M-Pesa", enabled: false, publicKey: "", secretKey: "", webhookUrl: "", checkoutUrl: "", currency: "USD" },
+  { id: "card", name: "Carte bancaire", enabled: false, publicKey: "", secretKey: "", webhookUrl: "", checkoutUrl: "", currency: "USD" },
 ];
 
 export async function GET() {
