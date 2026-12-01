@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   ChevronLeft, ChevronRight, CirclePlay, Clock3, Heart,
   Search, Ticket, Users,
@@ -10,11 +9,6 @@ import {
 } from "lucide-react";
 import { getCategories, getEvents, getTicketSales, type KinliveEvent } from "./lib/kinlive";
 import { useLocale } from "./components/LocaleProvider";
-
-const liveEvents = [
-  { title: "Gala des stars — Kinshasa", category: "CONCERT", viewers: "12,840", image: "https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1400&q=85" },
-  { title: "Finale Ligue Nationale", category: "MATCH", viewers: "8,204", image: "https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=1400&q=85" },
-];
 
 const events = [
   { id: "afourban-festival", title: "AfroUrban Festival", place: "Académie des Beaux-Arts", date: "20 NOV", time: "19:00", price: "25 $", category: "Festival", image: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=900&q=85" },
@@ -46,6 +40,7 @@ export default function Home() {
     return { ...event, sold };
   });
   const rankedEvents = [...eventsWithSales].sort((a, b) => b.sold - a.sold);
+  const liveEvents = allEvents.filter((event) => "liveStatus" in event && event.liveStatus === "live");
   const heroSlides = rankedEvents.slice(0, 4);
 
   useEffect(() => {
@@ -130,7 +125,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="live" className="mx-auto max-w-[1280px] px-5 py-10 lg:px-8">
+      {liveEvents.length > 0 && <section id="live" className="mx-auto max-w-[1280px] px-5 py-10 lg:px-8">
         <div className="mb-6 flex items-end justify-between">
           <div>
             <p className="mb-1 flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-[#ff7a00]"><span className="h-2 w-2 rounded-full bg-[#ff3131]" /> {t("Diffusion en cours")}</p>
@@ -139,23 +134,23 @@ export default function Home() {
           <button className="hidden items-center gap-2 text-sm font-bold text-white/60 hover:text-[#ff7a00] sm:flex">{t("Tout voir")} <ArrowRight size={16} /></button>
         </div>
         <div className="grid gap-5 md:grid-cols-2">
-          {liveEvents.map((event, index) => (
-            <a key={event.title} href={index === 0 ? "/live/gala-des-stars-kinshasa" : "/live/finale-ligue-nationale"} className="group relative aspect-[16/8.5] overflow-hidden rounded-xl bg-[#1a1a1a]">
+          {liveEvents.map((event) => (
+            <a key={event.id} href={`/live/${event.id}`} className="group relative aspect-[16/8.5] overflow-hidden rounded-xl bg-[#1a1a1a]">
               <div className="absolute inset-0 bg-cover bg-center transition duration-700 group-hover:scale-105" style={{ backgroundImage: `url(${event.image})` }} />
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/5 to-transparent" />
               <div className="absolute left-4 top-4 flex gap-2">
                 <span className="rounded-md bg-[#ff3131] px-2.5 py-1 text-[10px] font-black uppercase">Live</span>
-                <span className="rounded-md bg-black/70 px-2.5 py-1 text-[10px] font-black uppercase backdrop-blur">{t(event.category === "CONCERT" ? "Concert" : "Match")}</span>
+                <span className="rounded-md bg-black/70 px-2.5 py-1 text-[10px] font-black uppercase backdrop-blur">{t(event.category)}</span>
               </div>
               <button className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/30 backdrop-blur" aria-label="Ajouter aux favoris"><Heart size={16} /></button>
               <div className="absolute bottom-0 left-0 right-0 p-5">
-                <div className="mb-2 flex items-center gap-2 text-xs font-bold text-white/70"><Users size={14} /> {event.viewers} spectateurs</div>
+                <div className="mb-2 flex items-center gap-2 text-xs font-bold text-white/70"><Users size={14} /> Live en cours</div>
                 <h3 className="text-xl font-black sm:text-2xl">{event.title}</h3>
               </div>
             </a>
           ))}
         </div>
-      </section>
+      </section>}
 
       <section id="tendances" className="mx-auto max-w-[1280px] px-5 py-12 lg:px-8">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">

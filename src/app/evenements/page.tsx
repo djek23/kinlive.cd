@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowRight, Clock3, Search, Ticket } from "lucide-react";
 import { getCategories, getEvents, getTicketSales, type KinliveEvent } from "../lib/kinlive";
 import { useLocale } from "../components/LocaleProvider";
+import { useSearchParams } from "next/navigation";
 
 const publicEvents: KinliveEvent[] = [
 	{
@@ -89,6 +90,8 @@ const publicEvents: KinliveEvent[] = [
 
 export default function EventsPage() {
 	const { t } = useLocale();
+	const searchParams = useSearchParams();
+	const liveOnly = searchParams.get("live") === "1";
 	const [search, setSearch] = useState("");
 	const [category, setCategory] = useState("Tous");
 	const [createdEvents] = useState<KinliveEvent[]>(() => (typeof window === "undefined" ? [] : getEvents()));
@@ -104,14 +107,15 @@ export default function EventsPage() {
 
 	const visibleEvents = allEvents.filter((event) => {
 		const matchesSearch = `${event.title} ${event.place} ${event.category}`.toLowerCase().includes(search.trim().toLowerCase());
-		return matchesSearch && (category === "Tous" || event.category === category);
+		const isLiveEvent = liveOnly ? "liveStatus" in event && event.liveStatus === "live" : true;
+		return matchesSearch && (category === "Tous" || event.category === category) && isLiveEvent;
 	});
 
 	return (
 		<main className="min-h-screen bg-[#111111] text-white">
 			<section className="mx-auto max-w-[1280px] px-5 py-10 lg:px-8">
 				<p className="mb-2 text-xs font-black uppercase tracking-[0.18em] text-[#ff7a00]">Kinlive.cd</p>
-				<h1 className="text-3xl font-black sm:text-5xl">{t("Tous les événements")}</h1>
+				<h1 className="text-3xl font-black sm:text-5xl">{liveOnly ? t("Événements en direct") : t("Tous les événements")}</h1>
 
 				<div className="mt-8 grid gap-3 rounded-xl border border-white/10 bg-[#1a1a1a] p-2 sm:grid-cols-[1fr_auto]">
 					<label className="flex h-12 items-center gap-3 px-3">

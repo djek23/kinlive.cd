@@ -28,7 +28,7 @@ export default function SiteFooter() {
           <div>
             <h2 className="text-sm font-black">{t("Découvrir")}</h2>
             <nav className="mt-4 flex flex-col gap-3 text-sm text-white/50">
-              <Link className="hover:text-[#ff7a00]" href="/#live">{t("En direct")}</Link>
+              <Link className="hover:text-[#ff7a00]" href="/evenements?live=1">{t("En direct")}</Link>
               <Link className="hover:text-[#ff7a00]" href="/evenements">{t("Événements")}</Link>
               <Link className="hover:text-[#ff7a00]" href="/tendances">{t("Tendances")}</Link>
               <Link className="hover:text-[#ff7a00]" href="/connexion">{t("Espace organisateur")}</Link>
