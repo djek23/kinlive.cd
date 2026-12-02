@@ -1,0 +1,9 @@
+[
+  {
+    "id": "b904665a-5138-4006-8f84-07660f4b1cf0",
+    "at": "2026-12-01T17:04:04.245Z",
+    "action": "LOGIN_FAILED",
+    "detail": "Connexion inconnue ",
+    "ip": "::1"
+  }
+]

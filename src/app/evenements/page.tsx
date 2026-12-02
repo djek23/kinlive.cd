@@ -2,10 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Clock3, Search, Ticket } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock3, Search, Ticket } from "lucide-react";
 import { getCategories, getEvents, getTicketSales, type KinliveEvent } from "../lib/kinlive";
-import { useLocale } from "../components/LocaleProvider";
-import { useSearchParams } from "next/navigation";
 
 const publicEvents: KinliveEvent[] = [
 	{
@@ -89,9 +87,6 @@ const publicEvents: KinliveEvent[] = [
 ];
 
 export default function EventsPage() {
-	const { t } = useLocale();
-	const searchParams = useSearchParams();
-	const liveOnly = searchParams.get("live") === "1";
 	const [search, setSearch] = useState("");
 	const [category, setCategory] = useState("Tous");
 	const [createdEvents] = useState<KinliveEvent[]>(() => (typeof window === "undefined" ? [] : getEvents()));
@@ -107,15 +102,14 @@ export default function EventsPage() {
 
 	const visibleEvents = allEvents.filter((event) => {
 		const matchesSearch = `${event.title} ${event.place} ${event.category}`.toLowerCase().includes(search.trim().toLowerCase());
-		const isLiveEvent = liveOnly ? "liveStatus" in event && event.liveStatus === "live" : true;
-		return matchesSearch && (category === "Tous" || event.category === category) && isLiveEvent;
+		return matchesSearch && (category === "Tous" || event.category === category);
 	});
 
 	return (
 		<main className="min-h-screen bg-[#111111] text-white">
 			<section className="mx-auto max-w-[1280px] px-5 py-10 lg:px-8">
 				<p className="mb-2 text-xs font-black uppercase tracking-[0.18em] text-[#ff7a00]">Kinlive.cd</p>
-				<h1 className="text-3xl font-black sm:text-5xl">{liveOnly ? t("Événements en direct") : t("Tous les événements")}</h1>
+				<h1 className="text-3xl font-black sm:text-5xl">Tous les événements</h1>
 
 				<div className="mt-8 grid gap-3 rounded-xl border border-white/10 bg-[#1a1a1a] p-2 sm:grid-cols-[1fr_auto]">
 					<label className="flex h-12 items-center gap-3 px-3">
@@ -124,7 +118,7 @@ export default function EventsPage() {
 							value={search}
 							onChange={(event) => setSearch(event.target.value)}
 							className="w-full bg-transparent text-sm outline-none placeholder:text-white/40"
-							placeholder={t("Rechercher un événement")}
+							placeholder="Rechercher un événement"
 						/>
 					</label>
 					<select
@@ -133,14 +127,14 @@ export default function EventsPage() {
 						className="h-12 rounded-lg bg-[#111111] px-4 text-sm text-white/75 outline-none"
 					>
 						{["Tous", ...categories].map((item) => (
-							<option key={item} value={item}>{t(item)}</option>
+							<option key={item}>{item}</option>
 						))}
 					</select>
 				</div>
 
 				{visibleEvents.length === 0 ? (
 					<p className="mt-10 rounded-xl border border-white/10 p-8 text-center text-white/50">
-						{t("Aucun événement ne correspond à votre recherche.")}
+						Aucun événement ne correspond à votre recherche.
 					</p>
 				) : (
 					<div className="mt-8 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
@@ -153,10 +147,10 @@ export default function EventsPage() {
 									/>
 									<div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
 									<span className="absolute left-3 top-3 rounded-md bg-[#111111]/85 px-2.5 py-1 text-[10px] font-black uppercase backdrop-blur">
-											{t(event.category)}
+										{event.category}
 									</span>
 									<span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-[#ff7a00] px-2.5 py-1.5 text-[10px] font-black text-black">
-										<Ticket size={12} /> {event.sold} {t(event.sold === 1 ? "vendu" : "vendus")}
+										<Ticket size={12} /> {event.sold} vendu{event.sold > 1 ? "s" : ""}
 									</span>
 								</div>
 								<div className="pt-4">
@@ -167,14 +161,14 @@ export default function EventsPage() {
 									<p className="mt-1 text-sm text-white/55">{event.place}</p>
 									<div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4">
 										<p className="text-sm text-white/50">
-											{t("À partir de")}{" "}
+											À partir de{" "}
 											<span className="ml-1 font-black text-[#ff7a00]">{event.price}</span>
 										</p>
 										<Link
 											href={`/evenements/${event.id}`}
 											className="flex h-9 items-center gap-2 rounded-md bg-[#ff7a00] px-3 text-xs font-black text-black"
 										>
-											{t("Acheter")} <ArrowRight size={14} />
+											Acheter <ArrowRight size={14} />
 										</Link>
 									</div>
 								</div>
